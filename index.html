@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Passagem de Turno</title>
+<!-- Adicionando a biblioteca jsPDF para geração de PDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  /* --- Variáveis de Cor e Estilo (Design Moderno) --- */
+  :root {
+    --sidebar-bg: #1a2530;
+    --sidebar-hover: #2c3e50;
+    --main-bg: #f4f7f9;
+    --card-bg: #ffffff;
+    --sector-bg: #fdfdfd;
+    --accent-color: #3498db;
+    --accent-hover: #2980b9;
+    --text-light: #bdc3c7;
+    --text-dark: #2c3e50;
+    --border-color: #e1e8ed;
+    --success-color: #2ecc71;
+    --error-color: #e74c3c;
+    --font-family: 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+    --border-radius: 12px;
+    --shadow-card: 0 8px 25px rgba(0, 0, 0, 0.08);
+    --shadow-sidebar: 4px 0 15px rgba(0, 0, 0, 0.1);
+  }
+
+  /* --- Reset e Configurações Gerais --- */
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--font-family);
+    background-color: var(--main-bg);
+    color: var(--text-dark);
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* --- Layout Principal (Flexbox) --- */
+  .app-container {
+    display: flex;
+    height: 100%;
+  }
+
+  /* --- Barra Lateral (Sidebar) --- */
+  .sidebar {
+    width: 300px;
+    background-color: var(--sidebar-bg);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    box-shadow: var(--shadow-sidebar);
+  }
+
+  .sidebar-header {
+    padding: 30px 25px;
+    text-align: center;
+    background: linear-gradient(135deg, var(--sidebar-hover), var(--sidebar-bg));
+    flex-shrink: 0;
+  }
+
+  .sidebar-header h1 {
+    font-size: 1.6em;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .sidebar-nav {
+    flex-grow: 1;
+    padding: 25px 0;
+    overflow-y: auto;
+  }
+
+  .sidebar .btn {
+    display: block;
+    width: 85%;
+    margin: 12px auto;
+    padding: 16px 22px;
+    background-color: transparent;
+    color: var(--text-light);
+    border: none;
+    border-radius: var(--border-radius);
+    text-align: left;
+    font-size: 1em;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    position: relative; /* Necessário para o spinner */
+    overflow: hidden;
+  }
+
+  .sidebar .btn:hover {
+    background-color: var(--sidebar-hover);
+    color: white;
+    transform: translateX(5px);
+  }
+  
+  .sidebar .btn span {
+    margin-right: 15px;
+    font-size: 1.3em;
+  }
+
+  .sidebar .btn.loading {
+    color: var(--accent-color);
+    pointer-events: none;
+  }
+
+  /* Spinner de carregamento */
+  .sidebar .btn.loading::after {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    top: 50%;
+    right: 20px;
+    margin-top: -9px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .sidebar .btn .fallback-link {
+    color: var(--success-color);
+    font-size: 0.8em;
+    margin-top: 8px;
+    display: block;
+    word-break: break-all;
+  }
+
+  .sidebar-footer {
+    padding: 20px;
+    border-top: 1px solid var(--sidebar-hover);
+    font-size: 0.9em;
+    color: var(--text-light);
+    flex-shrink: 0;
+    background-color: rgba(0,0,0,0.1);
+  }
+
+  #status {
+    font-weight: 600;
+    margin-top: 5px;
+    min-height: 20px;
+    transition: color 0.3s ease;
+  }
+
+  #status.success { color: var(--success-color); }
+  #status.error { color: var(--error-color); }
+
+  /* --- Conteúdo Principal --- */
+  .main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .main-header {
+    background-color: var(--card-bg);
+    padding: 25px 40px;
+    border-bottom: 1px solid var(--border-color);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+    flex-shrink: 0;
+  }
+
+  .main-header h2 {
+    font-size: 2em;
+    font-weight: 700;
+    color: var(--text-dark);
+  }
+
+  #datetime {
+    margin-top: 8px;
+    font-size: 1em;
+    color: #7f8c8d;
+  }
+
+  .content-area {
+    padding: 40px;
+    flex-grow: 1;
+    overflow-y: auto;
+  }
+
+  /* --- Cards do Formulário --- */
+  .form-card, .sector-card {
+    background-color: var(--card-bg);
+    border-radius: var(--border-radius);
+    padding: 30px;
+    margin-bottom: 25px;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .form-card:hover, .sector-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+  }
+
+  .sector-card {
+    background-color: var(--sector-bg);
+    border-left: 6px solid var(--accent-color);
+  }
+
+  .sector-card h3 {
+    margin-bottom: 25px;
+    color: var(--text-dark);
+    font-weight: 600;
+    font-size: 1.4em;
+  }
+  
+  /* --- Layout do Formulário com CSS Grid --- */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 25px;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  label {
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: var(--text-dark);
+    font-size: 0.95em;
+  }
+
+  input, select, textarea {
+    padding: 14px 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-size: 1em;
+    font-family: var(--font-family);
+    transition: all 0.3s ease;
+    width: 100%;
+    background-color: #fdfdfd;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+    background-color: white;
+  }
+
+  textarea {
+    min-height: 110px;
+    resize: vertical;
+  }
+
+  /* --- Responsividade (para telas menores) --- */
+  @media (max-width: 768px) {
+    .app-container {
+      flex-direction: column;
+    }
+    .sidebar {
+      width: 100%;
+      height: auto;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    .sidebar-nav {
+        display: flex;
+        flex-wrap: wrap;
+        padding: 15px;
+        justify-content: center;
+    }
+    .sidebar .btn {
+        width: calc(50% - 20px);
+        margin: 10px;
+        font-size: 0.9em;
+    }
+    .form-grid {
+      grid-template-columns: 1fr;
+    }
+    .content-area {
+      padding: 20px;
+    }
+  }
+
+</style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Barra Lateral -->
+    <aside class="sidebar">
+      <header class="sidebar-header">
+        <h1>🔃 Passagem de Turno</h1>
+      </header>
+      <nav class="sidebar-nav">
+        <a href="#" class="btn" data-action="whatsapp"><span>📲</span>Enviar WhatsApp</a>
+        <a href="#" class="btn" data-action="email"><span>📧</span>Enviar E-mail</a>
+        <a href="#" class="btn" data-action="pdf"><span>📄</span>Gerar PDF</a>
+        <a href="#" class="btn" data-action="txt"><span>📝</span>Gerar TXT</a>
+      </nav>
+      <footer class="sidebar-footer">
+        <div id="status">Pronto para uso.</div>
+      </footer>
+    </aside>
+
+    <!-- Conteúdo Principal -->
+    <main class="main-content">
+      <header class="main-header">
+        <h2>Formulário de Registro</h2>
+        <div id="datetime"></div>
+      </header>
+      <div class="content-area">
+        
+        <div class="form-card">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="nome">Nome do responsável</label>
+              <input id="nome" type="text" placeholder="Seu nome completo"/>
+            </div>
+            <div class="form-group">
+              <label for="setor">Setor</label>
+              <select id="setor">
+                <option value="">-- Escolha um setor --</option>
+                <option value="seguranca">Segurança</option>
+                <option value="rh">Recursos Humanos</option>
+                <option value="recebimento">Recebimento</option>
+                <option value="expedicao">Expedição</option>
+                <option value="separacao">Separação</option>
+                <option value="armazenamento">Armazenamento / Bulk</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="waPhone">Número WhatsApp (opcional)</label>
+              <input id="waPhone" type="tel" placeholder="+55 11 99999-9999"/>
+            </div>
+            <div class="form-group">
+              <label for="obsGeral">Observação geral (opcional)</label>
+              <input id="obsGeral" type="text" placeholder="Observações rápidas gerais"/>
+            </div>
+          </div>
+        </div>
+
+        <!-- SETORES -->
+        <div id="seguranca" class="sector-card" style="display:none">
+          <h3>⛑️ SEGURANÇA</h3>
+          <div class="form-grid">
+            <div class="form-group"><label>Acidente / incidente</label><input id="acidente" type="text"/></div>
+            <div class="form-group"><label>Tema DDS</label><input id="temaDDS" type="text"/></div>
+            <div class="form-group"><label>Qtd Smats do turno</label><input id="smats" type="number"/></div>
+            <div class="form-group"><label>Gemba</label><input id="gemba" type="text"/></div>
+            <div class="form-group"><label>Pontos adicionais</label><input id="pontosSeg" type="text"/></div>
+            <div class="form-group" style="grid-column: 1 / -1;"><label>Observação</label><textarea id="obsSeguranca"></textarea></div>
+          </div>
+        </div>
+
+        <div id="rh" class="sector-card" style="display:none">
+          <h3>🎯 RECURSOS HUMANOS</h3>
+          <div class="form-grid">
+            <div class="form-group"><label>Absenteísmo / Setor</label><input id="abs" type="text"/></div>
+            <div class="form-group"><label>Qtd entrevistas pendentes</label><input id="entrev" type="number"/></div>
+            <div class="form-group"><label>Planejamento DSR / Observações</label><input id="dsr" type="text"/></div>
+            <div class="form-group"><label>Reposições pendentes</label><input id="repos" type="text"/></div>
+            <div class="form-group"><label>Hora extra (justificativa)</label><input id="horaextra" type="text"/></div>
+            <div class="form-group" style="grid-column: 1 / -1;"><label>Observação</label><textarea id="obsRh"></textarea></div>
+          </div>
+        </div>
+
+        <div id="recebimento" class="sector-card" style="display:none">
+          <h3>📦 RECEBIMENTO</h3>
+          <div class="form-grid">
+            <div class="form-group"><label>Volume de peças / pallets (Início / Fim)</label><input id="volume" type="text"/></div>
+            <div class="form-group"><label>Passivo Strech</label><input id="strech" type="text"/></div>
+            <div class="form-group"><label>Passivo DE</label><input id="de" type="text"/></div>
+            <div class="form-group"><label>Status interface / Ação</label><input id="statusInterface" type="text"/></div>
+            <div class="form-group"><label>E-mail SEB</label><input id="seb" type="text"/></div>
+            <div class="form-group"><label>Execução container (nº SKUs / %)</label><input id="container" type="text"/></div>
+            <div class="form-group"><label>5S (Recebimento)</label><input id="cincoSRec" type="text"/></div>
+            <div class="form-group" style="grid-column: 1 / -1;"><label>Observação</label><textarea id="obsRecebimento"></textarea></div>
+          </div>
+        </div>
+
+        <div id="expedicao" class="sector-card" style="display:none">
+          <h3>🚛 EXPEDIÇÃO</h3>
+          <div class="form-grid">
+            <div class="form-group"><label>Qtd de agrupamentos / m³</label><input id="agrup" type="text"/></div>
+            <div class="form-group"><label>Qtd agrupamentos etiquetados</label><input id="etiq" type="text"/></div>
+            <div class="form-group"><label>Qtd agrupamentos palletizados</label><input id="palletExp" type="text"/></div>
+            <div class="form-group"><label>Carros carregados</label><input id="carros" type="text"/></div>
+            <div class="form-group"><label>M³ carregado</label><input id="mc" type="text"/></div>
+            <div class="form-group"><label>DS em aberto</label><input id="dsaberto" type="text"/></div>
+            <div class="form-group"><label>5S (Expedição)</label><input id="cincoSExp" type="text"/></div>
+            <div class="form-group" style="grid-column: 1 / -1;"><label>Observações</label><textarea id="obsExp"></textarea></div>
+          </div>
+        </div>
+
+        <div id="separacao" class="sector-card" style="display:none">
+          <h3>📥 SEPARAÇÃO</h3>
+          <div class="form-grid">
+            <div class="form-group"><label>Carros finalizados / Pendentes</label><input id="finalizados" type="text"/></div>
+            <div class="form-group"><label>Carros conferidos início turno</label><input id="conferidos" type="text"/></div>
+            <div class="form-group"><label>Pendências (Pallet / Picking)</label><input id="pendSep" type="text"/></div>
+            <div class="form-group"><label>Indicador de produtividade</label><input id="prodSep" type="text"/></div>
+            <div class="form-group"><label>5S (Separação)</label><input id="cincoSSep" type="text"/></div>
+            <div class="form-group" style="grid-column: 1 / -1;"><label>Observação</label><textarea id="obsSep"></textarea></div>
+          </div>
+        </div>
+
+        <div id="armazenamento" class="sector-card" style="display:none">
+          <h3>🔝 ARMAZENAMENTO / BULK</h3>
+          <div class="form-grid">
+            <div class="form-group"><label>Empilhadeiras disponíveis</label><input id="emp" type="text"/></div>
+            <div class="form-group"><label>Transpaleteiras disponíveis</label><input id="transp" type="text"/></div>
+            <div class="form-group"><label>Divisão equipe</label><input id="divEquipe" type="text"/></div>
+            <div class="form-group"><label>Produtividade / Indicador</label><input id="prodArm" type="text"/></div>
+            <div class="form-group"><label>Resuprimento (Visual / Direcionado)</label><input id="resup" type="text"/></div>
+            <div class="form-group"><label>QTD pallets no corredor</label><input id="palletCor" type="text"/></div>
+            <div class="form-group"><label>5S (Armazenamento)</label><input id="cincoSAr" type="text"/></div>
+            <div class="form-group" style="grid-column: 1 / -1;"><label>Observação</label><textarea id="obsArmazenamento"></textarea></div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+<script>
+(function(){
+  // --- Elementos do DOM ---
+  const statusEl = document.getElementById('status');
+  const nowEl = document.getElementById('datetime');
+  const setorSelect = document.getElementById('setor');
+  const actionButtons = document.querySelectorAll('.sidebar .btn');
+
+  // --- Funções Utilitárias ---
+  function atualizarDataHora(){ 
+    nowEl.innerText = new Date().toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'medium' }); 
+  }
+  setInterval(atualizarDataHora, 1000); 
+  atualizarDataHora();
+
+  function getVal(id){ 
+    const el = document.getElementById(id); 
+    return el ? el.value.trim() : ''; 
+  }
+
+  function showStatus(message, type = '', button = null) {
+    statusEl.textContent = message;
+    statusEl.className = type;
+    
+    setTimeout(() => {
+      if(statusEl.textContent === message) {
+        statusEl.textContent = 'Pronto para uso.';
+        statusEl.className = '';
+        if(button && button.originalHTML) {
+          button.innerHTML = button.originalHTML;
+        }
+      }
+    }, 7000);
+  }
+
+  function setButtonLoading(button, isLoading) {
+    if(isLoading) {
+      button.originalHTML = button.innerHTML;
+      button.classList.add('loading');
+    } else {
+      button.classList.remove('loading');
+    }
+  }
+
+  // --- Lógica de Coleta de Dados ---
+  setorSelect.addEventListener('change', () => {
+    const val = setorSelect.value;
+    const setores = ['seguranca','rh','recebimento','expedicao','separacao','armazenamento'];
+    setores.forEach(s => {
+      const el = document.getElementById(s);
+      if (el) el.style.display = (s === val ? '' : 'none');
+    });
+  });
+
+  function coletarDados(){
+    const setor = getVal('setor');
+    const dados = { 
+      nome: getVal('nome'), 
+      setor, 
+      obsGeral: getVal('obsGeral'), 
+      waPhone: getVal('waPhone'), 
+      dataHora: new Date().toLocaleString('pt-BR'),
+      campos: {} 
+    };
+    
+    const campos = {};
+    if (setor === 'seguranca') { 
+      campos.acidente=getVal('acidente'); 
+      campos.temaDDS=getVal('temaDDS'); 
+      campos.smats=getVal('smats'); 
+      campos.gemba=getVal('gemba'); 
+      campos.pontosSeg=getVal('pontosSeg');
+      campos.obsSeguranca=getVal('obsSeguranca');
+    }
+    else if (setor === 'rh') { 
+      campos.abs=getVal('abs'); 
+      campos.entrev=getVal('entrev'); 
+      campos.dsr=getVal('dsr'); 
+      campos.repos=getVal('repos'); 
+      campos.horaextra=getVal('horaextra');
+      campos.obsRh=getVal('obsRh');
+    }
+    else if (setor === 'recebimento') { 
+      campos.volume=getVal('volume'); 
+      campos.strech=getVal('strech'); 
+      campos.de=getVal('de'); 
+      campos.statusInterface=getVal('statusInterface'); 
+      campos.seb=getVal('seb'); 
+      campos.container=getVal('container'); 
+      campos.cincoSRec=getVal('cincoSRec');
+      campos.obsRecebimento=getVal('obsRecebimento');
+    }
+    else if (setor === 'expedicao') { 
+      campos.agrup=getVal('agrup'); 
+      campos.etiq=getVal('etiq'); 
+      campos.palletExp=getVal('palletExp'); 
+      campos.carros=getVal('carros'); 
+      campos.mc=getVal('mc'); 
+      campos.dsaberto=getVal('dsaberto'); 
+      campos.cincoSExp=getVal('cincoSExp'); 
+      campos.obsExp=getVal('obsExp'); 
+    }
+    else if (setor === 'separacao') { 
+      campos.finalizados=getVal('finalizados'); 
+      campos.conferidos=getVal('conferidos'); 
+      campos.pendSep=getVal('pendSep'); 
+      campos.prodSep=getVal('prodSep'); 
+      campos.cincoSSep=getVal('cincoSSep'); 
+      campos.obsSep=getVal('obsSep'); 
+    }
+    else if (setor === 'armazenamento') { 
+      campos.emp=getVal('emp'); 
+      campos.transp=getVal('transp'); 
+      campos.divEquipe=getVal('divEquipe'); 
+      campos.prodArm=getVal('prodArm'); 
+      campos.resup=getVal('resup'); 
+      campos.palletCor=getVal('palletCor'); 
+      campos.cincoSAr=getVal('cincoSAr');
+      campos.obsArmazenamento=getVal('obsArmazenamento');
+    }
+    
+    dados.campos = campos;
+    return dados;
+  }
+
+  // --- Funções para cada ação ---
+  function gerarTextoRelatorio(dados) {
+    let texto = `RELATÓRIO DE PASSAGEM DE TURNO\n`;
+    texto += `=================================\n\n`;
+    texto += `Data/Hora: ${dados.dataHora}\n`;
+    texto += `Responsável: ${dados.nome}\n`;
+    texto += `Setor: ${dados.setor.toUpperCase()}\n`;
+    
+    if (dados.obsGeral) {
+      texto += `Observação Geral: ${dados.obsGeral}\n`;
+    }
+    
+    texto += `\n--- DADOS DO SETOR ---\n`;
+    
+    for (const [key, value] of Object.entries(dados.campos)) {
+      if (value) {
+        let nomeCampo = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+        texto += `${nomeCampo}: ${value}\n`;
+      }
+    }
+    
+    return texto;
+  }
+
+  function enviarWhatsApp(dados, button) {
+    const texto = gerarTextoRelatorio(dados);
+    const phoneNumber = dados.waPhone || '';
+    const textoCodificado = encodeURIComponent(texto);
+    
+    let url = `https://wa.me/?text=${textoCodificado}`;
+    
+    if (phoneNumber) {
+      const numeroLimpo = phoneNumber.replace(/\D/g, '');
+      url = `https://wa.me/${numeroLimpo}?text=${textoCodificado}`;
+    }
+    
+    console.log('URL do WhatsApp gerada:', url);
+    
+    const newWindow = window.open(url, '_blank');
+    
+    if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
+      showStatus('Pop-up bloqueado. Clique no link abaixo:', 'error', button);
+      button.innerHTML += `<a href="${url}" target="_blank" class="fallback-link">Abrir WhatsApp</a>`;
+    } else {
+      showStatus('WhatsApp aberto com o relatório!', 'success');
+    }
+  }
+
+  function enviarEmail(dados) {
+    const texto = gerarTextoRelatorio(dados);
+    const assunto = encodeURIComponent(`Relatório de Passagem de Turno - ${dados.setor.toUpperCase()} - ${dados.dataHora}`);
+    const corpo = encodeURIComponent(texto);
+    
+    const url = `mailto:?subject=${assunto}&body=${corpo}`;
+    
+    console.log('URL de E-mail gerada:', url);
+    window.location.href = url;
+    showStatus('Cliente de e-mail aberto com o relatório!', 'success');
+  }
+
+  function gerarPDF(dados) {
+    try {
+      if (typeof window.jspdf === 'undefined') {
+        throw new Error("A biblioteca jsPDF não foi carregada. Verifique sua conexão com a internet.");
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      
+      let yPosition = 20;
+      const lineHeight = 7;
+      const pageHeight = doc.internal.pageSize.height;
+      const margin = 20;
+      
+      doc.setFontSize(18);
+      doc.text('RELATÓRIO DE PASSAGEM DE TURNO', 105, yPosition, { align: 'center' });
+      yPosition += lineHeight * 2;
+      
+      doc.setFontSize(12);
+      doc.text(`Data/Hora: ${dados.dataHora}`, margin, yPosition);
+      yPosition += lineHeight;
+      doc.text(`Responsável: ${dados.nome}`, margin, yPosition);
+      yPosition += lineHeight;
+      doc.text(`Setor: ${dados.setor.toUpperCase()}`, margin, yPosition);
+      yPosition += lineHeight;
+      
+      if (dados.obsGeral) {
+        doc.text(`Observação Geral: ${dados.obsGeral}`, margin, yPosition);
+        yPosition += lineHeight;
+      }
+      
+      yPosition += lineHeight;
+      doc.text('--- DADOS DO SETOR ---', margin, yPosition);
+      yPosition += lineHeight;
+      
+      for (const [key, value] of Object.entries(dados.campos)) {
+        if (value) {
+          if (yPosition > pageHeight - 20) {
+            doc.addPage();
+            yPosition = 20;
+          }
+          
+          let nomeCampo = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+          doc.text(`${nomeCampo}: ${value}`, margin, yPosition);
+          yPosition += lineHeight;
+        }
+      }
+      
+      const fileName = `relatorio_passagem_turno_${dados.setor}_${Date.now()}.pdf`;
+      doc.save(fileName);
+      showStatus(`PDF "${fileName}" gerado e baixado com sucesso!`, 'success');
+    } catch (error) {
+      console.error('Erro ao gerar PDF:', error);
+      showStatus(`Erro ao gerar PDF: ${error.message}`, 'error');
+    }
+  }
+
+  function gerarTXT(dados) {
+    try {
+      const texto = gerarTextoRelatorio(dados);
+      const blob = new Blob([texto], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `relatorio_passagem_turno_${dados.setor}_${Date.now()}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      
+      URL.revokeObjectURL(url);
+      
+      showStatus('Arquivo TXT gerado e baixado com sucesso!', 'success');
+    } catch (error) {
+      console.error('Erro ao gerar TXT:', error);
+      showStatus(`Erro ao gerar arquivo TXT: ${error.message}`, 'error');
+    }
+  }
+
+  // --- Lógica de Ação (Unificada) ---
+  function handleAction(event) {
+    event.preventDefault();
+    const button = event.currentTarget;
+    const action = button.dataset.action;
+
+    const dados = coletarDados();
+    if (!dados.setor) { 
+      showStatus('Erro: Selecione um setor antes de prosseguir.', 'error');
+      return; 
+    }
+    
+    if (!dados.nome) {
+      showStatus('Erro: Informe o nome do responsável antes de prosseguir.', 'error');
+      return;
+    }
+    
+    setButtonLoading(button, true);
+    showStatus(`Processando ação: ${action}...`);
+
+    try {
+      switch(action) {
+        case 'whatsapp':
+          enviarWhatsApp(dados, button);
+          break;
+        case 'email':
+          enviarEmail(dados);
+          break;
+        case 'pdf':
+          gerarPDF(dados);
+          break;
+        case 'txt':
+          gerarTXT(dados);
+          break;
+        default:
+          showStatus('Ação não reconhecida.', 'error');
+      }
+      
+      setButtonLoading(button, false);
+    } catch (error) {
+      console.error('Erro ao executar ação:', error);
+      showStatus(`Erro inesperado: ${error.message}`, 'error');
+      setButtonLoading(button, false);
+    }
+  }
+
+  // --- Adicionar Event Listeners aos Botões ---
+  actionButtons.forEach(button => {
+    button.addEventListener('click', handleAction);
+  });
+
+})();
+</script>
+</body>
+</html>
