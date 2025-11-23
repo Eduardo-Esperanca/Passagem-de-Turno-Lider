@@ -6,6 +6,8 @@
 <title>Passagem de Turno</title>
 <!-- Adicionando a biblioteca jsPDF para geração de PDF -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<!-- Adicionando Font Awesome para ícones -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
   /* --- Variáveis de Cor e Estilo (Design Moderno) --- */
   :root {
@@ -25,6 +27,7 @@
     --border-radius: 12px;
     --shadow-card: 0 8px 25px rgba(0, 0, 0, 0.08);
     --shadow-sidebar: 4px 0 15px rgba(0, 0, 0, 0.1);
+    --transition-speed: 0.3s;
   }
 
   /* --- Reset e Configurações Gerais --- */
@@ -39,13 +42,46 @@
     background-color: var(--main-bg);
     color: var(--text-dark);
     height: 100vh;
-    overflow: hidden;
+    overflow-x: hidden;
   }
 
   /* --- Layout Principal (Flexbox) --- */
   .app-container {
     display: flex;
     height: 100%;
+    position: relative;
+  }
+
+  /* --- Menu Hambúrguer para Mobile --- */
+  .menu-toggle {
+    display: none;
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    z-index: 1001;
+    background-color: var(--accent-color);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    font-size: 1.2rem;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: all var(--transition-speed);
+  }
+
+  .menu-toggle:hover {
+    background-color: var(--accent-hover);
+    transform: scale(1.05);
+  }
+
+  .menu-toggle i {
+    transition: transform var(--transition-speed);
+  }
+
+  .menu-toggle.active i {
+    transform: rotate(90deg);
   }
 
   /* --- Barra Lateral (Sidebar) --- */
@@ -57,6 +93,8 @@
     flex-direction: column;
     flex-shrink: 0;
     box-shadow: var(--shadow-sidebar);
+    transition: transform var(--transition-speed);
+    z-index: 1000;
   }
 
   .sidebar-header {
@@ -79,7 +117,8 @@
   }
 
   .sidebar .btn {
-    display: block;
+    display: flex;
+    align-items: center;
     width: 85%;
     margin: 12px auto;
     padding: 16px 22px;
@@ -91,7 +130,7 @@
     font-size: 1em;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: all var(--transition-speed);
     text-decoration: none;
     position: relative; /* Necessário para o spinner */
     overflow: hidden;
@@ -106,6 +145,8 @@
   .sidebar .btn span {
     margin-right: 15px;
     font-size: 1.3em;
+    width: 30px;
+    text-align: center;
   }
 
   .sidebar .btn.loading {
@@ -153,7 +194,7 @@
     font-weight: 600;
     margin-top: 5px;
     min-height: 20px;
-    transition: color 0.3s ease;
+    transition: color var(--transition-speed);
   }
 
   #status.success { color: var(--success-color); }
@@ -165,6 +206,7 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+    overflow: hidden;
   }
 
   .main-header {
@@ -191,6 +233,7 @@
     padding: 40px;
     flex-grow: 1;
     overflow-y: auto;
+    padding-bottom: 80px; /* Espaço extra para evitar que o conteúdo fique escondido atrás de elementos fixos em mobile */
   }
 
   /* --- Cards do Formulário --- */
@@ -200,7 +243,7 @@
     padding: 30px;
     margin-bottom: 25px;
     box-shadow: var(--shadow-card);
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    transition: transform var(--transition-speed), box-shadow var(--transition-speed);
   }
 
   .form-card:hover, .sector-card:hover {
@@ -245,7 +288,7 @@
     border-radius: 8px;
     font-size: 1em;
     font-family: var(--font-family);
-    transition: all 0.3s ease;
+    transition: all var(--transition-speed);
     width: 100%;
     background-color: #fdfdfd;
   }
@@ -262,50 +305,249 @@
     resize: vertical;
   }
 
+  /* --- Botão Flutuante de Ações (Mobile) --- */
+  .fab-container {
+    display: none;
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 999;
+  }
+
+  .fab-button {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background-color: var(--accent-color);
+    color: white;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: all var(--transition-speed);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .fab-button:hover {
+    background-color: var(--accent-hover);
+    transform: scale(1.05);
+  }
+
+  .fab-options {
+    position: absolute;
+    bottom: 70px;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(20px);
+    transition: all var(--transition-speed);
+  }
+
+  .fab-options.active {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+
+  .fab-option {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: white;
+    color: var(--text-dark);
+    border: none;
+    font-size: 1.2rem;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: all var(--transition-speed);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+  }
+
+  .fab-option:hover {
+    transform: scale(1.1);
+    background-color: var(--accent-color);
+    color: white;
+  }
+
+  /* --- Overlay para Mobile --- */
+  .overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 999;
+    opacity: 0;
+    visibility: hidden;
+    transition: all var(--transition-speed);
+  }
+
+  .overlay.active {
+    opacity: 1;
+    visibility: visible;
+  }
+
   /* --- Responsividade (para telas menores) --- */
-  @media (max-width: 768px) {
-    .app-container {
-      flex-direction: column;
-    }
+  @media (max-width: 1024px) {
     .sidebar {
-      width: 100%;
-      height: auto;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      width: 260px;
     }
-    .sidebar-nav {
-        display: flex;
-        flex-wrap: wrap;
-        padding: 15px;
-        justify-content: center;
-    }
-    .sidebar .btn {
-        width: calc(50% - 20px);
-        margin: 10px;
-        font-size: 0.9em;
-    }
+    
     .form-grid {
-      grid-template-columns: 1fr;
-    }
-    .content-area {
-      padding: 20px;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     }
   }
 
+  @media (max-width: 768px) {
+    .menu-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      height: 100vh;
+      transform: translateX(-100%);
+    }
+    
+    .sidebar.active {
+      transform: translateX(0);
+    }
+    
+    .overlay {
+      display: block;
+    }
+    
+    .main-content {
+      width: 100%;
+    }
+    
+    .main-header {
+      padding: 20px;
+      padding-left: 70px; /* Espaço para o botão de menu */
+    }
+    
+    .main-header h2 {
+      font-size: 1.5em;
+    }
+    
+    .content-area {
+      padding: 20px;
+    }
+    
+    .form-grid {
+      grid-template-columns: 1fr;
+      gap: 15px;
+    }
+    
+    .form-card, .sector-card {
+      padding: 20px;
+    }
+    
+    .fab-container {
+      display: block;
+    }
+    
+    /* Esconder a barra de navegação da sidebar em mobile */
+    .sidebar-nav {
+      display: none;
+    }
+    
+    .sidebar.active .sidebar-nav {
+      display: block;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .main-header {
+      padding: 15px;
+      padding-left: 60px;
+    }
+    
+    .main-header h2 {
+      font-size: 1.3em;
+    }
+    
+    #datetime {
+      font-size: 0.9em;
+    }
+    
+    .content-area {
+      padding: 15px;
+    }
+    
+    .form-card, .sector-card {
+      padding: 15px;
+    }
+    
+    .sidebar {
+      width: 280px;
+    }
+  }
+
+  /* --- Animações de transição --- */
+  .fade-in {
+    animation: fadeIn 0.5s ease-in-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* --- Melhorias de acessibilidade --- */
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+  }
+
+  /* --- Indicador de foco para acessibilidade --- */
+  a:focus, button:focus, input:focus, select:focus, textarea:focus {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+  }
 </style>
 </head>
 <body>
 
   <div class="app-container">
+    <!-- Botão de Menu Hambúrguer para Mobile -->
+    <button class="menu-toggle" id="menuToggle" aria-label="Menu">
+      <i class="fas fa-bars"></i>
+    </button>
+
+    <!-- Overlay para Mobile -->
+    <div class="overlay" id="overlay"></div>
+
     <!-- Barra Lateral -->
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
       <header class="sidebar-header">
         <h1>🔃 Passagem de Turno</h1>
       </header>
       <nav class="sidebar-nav">
-        <a href="#" class="btn" data-action="whatsapp"><span>📲</span>Enviar WhatsApp</a>
-        <a href="#" class="btn" data-action="email"><span>📧</span>Enviar E-mail</a>
-        <a href="#" class="btn" data-action="pdf"><span>📄</span>Gerar PDF</a>
-        <a href="#" class="btn" data-action="txt"><span>📝</span>Gerar TXT</a>
+        <a href="#" class="btn" data-action="whatsapp"><span><i class="fab fa-whatsapp"></i></span>Enviar WhatsApp</a>
+        <a href="#" class="btn" data-action="email"><span><i class="fas fa-envelope"></i></span>Enviar E-mail</a>
+        <a href="#" class="btn" data-action="pdf"><span><i class="fas fa-file-pdf"></i></span>Gerar PDF</a>
+        <a href="#" class="btn" data-action="txt"><span><i class="fas fa-file-alt"></i></span>Gerar TXT</a>
       </nav>
       <footer class="sidebar-footer">
         <div id="status">Pronto para uso.</div>
@@ -320,7 +562,7 @@
       </header>
       <div class="content-area">
         
-        <div class="form-card">
+        <div class="form-card fade-in">
           <div class="form-grid">
             <div class="form-group">
               <label for="nome">Nome do responsável</label>
@@ -430,6 +672,19 @@
 
       </div>
     </main>
+
+    <!-- Botão Flutuante de Ações (Mobile) -->
+    <div class="fab-container">
+      <div class="fab-options" id="fabOptions">
+        <button class="fab-option" data-action="whatsapp" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></button>
+        <button class="fab-option" data-action="email" aria-label="E-mail"><i class="fas fa-envelope"></i></button>
+        <button class="fab-option" data-action="pdf" aria-label="PDF"><i class="fas fa-file-pdf"></i></button>
+        <button class="fab-option" data-action="txt" aria-label="TXT"><i class="fas fa-file-alt"></i></button>
+      </div>
+      <button class="fab-button" id="fabButton" aria-label="Ações">
+        <i class="fas fa-plus"></i>
+      </button>
+    </div>
   </div>
 
 <script>
@@ -439,6 +694,12 @@
   const nowEl = document.getElementById('datetime');
   const setorSelect = document.getElementById('setor');
   const actionButtons = document.querySelectorAll('.sidebar .btn');
+  const menuToggle = document.getElementById('menuToggle');
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('overlay');
+  const fabButton = document.getElementById('fabButton');
+  const fabOptions = document.getElementById('fabOptions');
+  const fabActionButtons = document.querySelectorAll('.fab-option');
 
   // --- Funções Utilitárias ---
   function atualizarDataHora(){ 
@@ -476,14 +737,57 @@
     }
   }
 
-  // --- Lógica de Coleta de Dados ---
+  // --- Controle do Menu Hambúrguer ---
+  menuToggle.addEventListener('click', () => {
+    menuToggle.classList.toggle('active');
+    sidebar.classList.toggle('active');
+    overlay.classList.toggle('active');
+  });
+
+  overlay.addEventListener('click', () => {
+    menuToggle.classList.remove('active');
+    sidebar.classList.remove('active');
+    overlay.classList.remove('active');
+  });
+
+  // --- Controle do FAB (Floating Action Button) ---
+  fabButton.addEventListener('click', () => {
+    fabOptions.classList.toggle('active');
+    const icon = fabButton.querySelector('i');
+    if (fabOptions.classList.contains('active')) {
+      icon.className = 'fas fa-times';
+    } else {
+      icon.className = 'fas fa-plus';
+    }
+  });
+
+  // Fechar o FAB ao clicar em uma opção
+  fabActionButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      fabOptions.classList.remove('active');
+      fabButton.querySelector('i').className = 'fas fa-plus';
+    });
+  });
+
+  // --- Lógica de Coleta de Dados (CORRIGIDA) ---
   setorSelect.addEventListener('change', () => {
     const val = setorSelect.value;
-    const setores = ['seguranca','rh','recebimento','expedicao','separacao','armazenamento'];
-    setores.forEach(s => {
-      const el = document.getElementById(s);
-      if (el) el.style.display = (s === val ? '' : 'none');
+    
+    // Primeiro, esconde todos os cards de setor
+    const allSectorCards = document.querySelectorAll('.sector-card');
+    allSectorCards.forEach(card => {
+        card.style.display = 'none';
     });
+
+    // Depois, mostra apenas o card selecionado, se houver
+    if (val) {
+        const selectedCard = document.getElementById(val);
+        if (selectedCard) {
+            selectedCard.style.display = 'block';
+            selectedCard.classList.add('fade-in');
+            setTimeout(() => selectedCard.classList.remove('fade-in'), 500);
+        }
+    }
   });
 
   function coletarDados(){
@@ -743,6 +1047,11 @@
 
   // --- Adicionar Event Listeners aos Botões ---
   actionButtons.forEach(button => {
+    button.addEventListener('click', handleAction);
+  });
+
+  // Adicionar event listeners aos botões do FAB
+  fabActionButtons.forEach(button => {
     button.addEventListener('click', handleAction);
   });
 
